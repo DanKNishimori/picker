@@ -1,5 +1,5 @@
 use clap::Parser;
-use std::{fs, str::FromStr};
+use std::{fs, io, str::FromStr};
 
 use picker::picker::Picker;
 
@@ -18,17 +18,23 @@ struct Args {
     pop_winner: bool,
 }
 
-fn main() {
+fn main() -> io::Result<()> {
     let args = Args::parse();
 
-    if args.interactive {
-        picker::run_repl().unwrap_or_else(|e| eprintln!("{e}"));
-    } else if let Some(file) = args.file {
-        let content = fs::read_to_string(file).expect("error on reading the entry.");
-        let picker = Picker::from_str(&content).expect("error somewhere");
+    let content = if let Some(file) = args.file {
+        Some(fs::read_to_string(file)?)
+    } else {
+        None
+    };
 
+    if args.interactive || content.is_none() {
+        picker::run_repl(content).unwrap_or_else(|e| eprintln!("{e}"));
+    } else if content.is_some() {
+        let picker = Picker::from_str(&content.unwrap()).expect("error somewhere");
         picker::print_result(picker.draw());
     }
+
+    Ok(())
 }
 
 #[cfg(test)]

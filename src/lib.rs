@@ -10,8 +10,12 @@ const HELP_MSG: &str = "!go !draw \t - draw a winner with the given entries.
 !quit !exit \t - quit the program.
 ";
 
-pub fn run_repl() -> Result<(), io::Error> {
-    let mut entries = String::new();
+pub fn run_repl(preloaded_file: Option<String>) -> Result<(), io::Error> {
+    let mut entries = if preloaded_file.is_some() {
+        preloaded_file.unwrap()
+    } else {
+        String::new()
+    };
     println!("<< REPL Mode ; type !help for some advices >>\n");
 
     loop {
