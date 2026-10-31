@@ -64,7 +64,7 @@ impl FromStr for Picker {
 }
 
 fn has_indentation(entry: &str) -> bool {
-    let trimmed_entry = entry;
+    let trimmed_entry = entry.trim();
     trimmed_entry.starts_with("-") || trimmed_entry.starts_with("—")
 }
 
