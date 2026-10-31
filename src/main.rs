@@ -1,23 +1,59 @@
-use std::{env::args, fs, str::FromStr};
+use clap::Parser;
+use std::{fs, str::FromStr};
 
 use picker::picker::Picker;
 
-fn main() {
-    let arg = get_arg().unwrap_or_else(|| "--repl".to_string());
+#[derive(Parser, Debug)]
+#[command(version, about = "A simple program to draw an item from a given list")]
+struct Args {
+    /// A file that contains a list of entries
+    file: Option<String>,
 
-    if &arg == "-r" || &arg == "--repl" {
+    /// Before raffling, opens the interactive mode
+    #[arg(short = 'I', long = "interactive")]
+    interactive: bool,
+
+    /// With a file, it adds a `#ignore` in the winner entry
+    #[arg(short = 'P', long = "pop-winner")]
+    pop_winner: bool,
+}
+
+fn main() {
+    let args = Args::parse();
+
+    if args.interactive {
         picker::run_repl().unwrap_or_else(|e| eprintln!("{e}"));
-    } else {
-        let content = fs::read_to_string(arg).expect("error on reading the entry.");
+    } else if let Some(file) = args.file {
+        let content = fs::read_to_string(file).expect("error on reading the entry.");
         let picker = Picker::from_str(&content).expect("error somewhere");
 
         picker::print_result(picker.draw());
     }
 }
 
-fn get_arg() -> Option<String> {
-    let mut args = args();
-    args.next();
+#[cfg(test)]
+mod tests {
+    use super::*;
 
-    args.next()
+    #[test]
+    fn test_no_arguments() {
+        let args = Args::try_parse_from(&["bin.exe"]).unwrap();
+        assert_eq!(args.file, None);
+        assert!(!args.interactive);
+        assert!(!args.pop_winner);
+    }
+
+    #[test]
+    fn test_with_file_and_flags() {
+        let args = Args::try_parse_from(&["bin.exe", "path/to/file", "-I", "-P"]).unwrap();
+        assert_eq!(args.file, Some("path/to/file".to_string()));
+        assert!(args.interactive);
+        assert!(args.pop_winner);
+    }
+
+    #[test]
+    fn test_interactive_long_flag() {
+        let args = Args::try_parse_from(&["bin.exe", "--interactive"]).unwrap();
+        assert!(args.interactive);
+    }
 }
