@@ -5,19 +5,23 @@ use std::{
 
 pub mod picker;
 
-const HELP_MSG: &str = "!go !draw \t - draw a winner with the given entries. 
-!load \t\t - load from a file extern entries.
-!quit !exit \t - quit the program.
+const HELP_MSG: &str = "!go !draw     - draw a winner with the given entries. 
+!load         - load from a file extern entries.
+!quit !exit   - quit the program.
+!entries      - shows the loaded entries
 ";
 
-pub fn run_repl(preloaded_file: Option<String>) -> Result<(), io::Error> {
-    let mut entries = if preloaded_file.is_some() {
-        preloaded_file.unwrap()
+pub fn run_repl(preloaded_entries: Option<String>) -> Result<(), io::Error> {
+    let mut entries = if preloaded_entries.is_some() {
+        preloaded_entries.unwrap()
     } else {
         String::new()
     };
     println!("<< REPL Mode ; type !help for some advices >>\n");
 
+    if !entries.is_empty() {
+        println!("[preloaded {} lines]", entries.split('\n').count());
+    }
     loop {
         let raw_entry = get_input(">>> ")?;
         let new_entry = raw_entry.trim();
@@ -36,6 +40,9 @@ pub fn run_repl(preloaded_file: Option<String>) -> Result<(), io::Error> {
             entries.push_str(&content);
         } else if new_entry == "!help" {
             println!("{HELP_MSG}");
+            continue;
+        } else if new_entry == "entries" {
+            println!("{entries}");
             continue;
         } else if new_entry == "!go" || new_entry == "!draw" {
             break;

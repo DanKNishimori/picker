@@ -21,7 +21,7 @@ struct Args {
 fn main() -> io::Result<()> {
     let args = Args::parse();
 
-    let content = if let Some(file) = args.file {
+    let content = if let Some(file) = &args.file {
         Some(fs::read_to_string(file)?)
     } else {
         None
@@ -29,12 +29,39 @@ fn main() -> io::Result<()> {
 
     if args.interactive || content.is_none() {
         picker::run_repl(content).unwrap_or_else(|e| eprintln!("{e}"));
-    } else if content.is_some() {
-        let picker = Picker::from_str(&content.unwrap()).expect("error somewhere");
-        picker::print_result(picker.draw());
-    }
+    } else if let Some(text) = content {
+        let picker = Picker::from_str(&text).expect("error somewhere");
+        let winner = picker.draw();
+        picker::print_result(winner);
 
+        if args.pop_winner {
+            match fs::write(args.file.unwrap(), ignore(winner, &text)) {
+                Ok(_) => (),
+                Err(e) => {
+                    eprintln!("Some thing whent wrong on adding #ignore to winner.");
+                    eprintln!("ERROR: {e}")
+                }
+            };
+        }
+    }
     Ok(())
+}
+
+fn ignore(target: &str, entries: &str) -> String {
+    entries
+        .lines()
+        .map(|line| {
+            if !line.contains(target) {
+                return format!("{line}\n");
+            }
+            if let Some(idx) = line.find(" #w") {
+                let (head, _) = line.split_at(idx);
+                format!("{head} #ignore\n")
+            } else {
+                format!("{line} #ignore\n")
+            }
+        })
+        .collect()
 }
 
 #[cfg(test)]
@@ -61,5 +88,20 @@ mod tests {
     fn test_interactive_long_flag() {
         let args = Args::try_parse_from(&["bin.exe", "--interactive"]).unwrap();
         assert!(args.interactive);
+    }
+
+    #[test]
+    fn test_adding_ignore_tag() {
+        let entries = "Ana\nAlex\nRob\n\nKanna\nLaura\nJohn\n";
+        let result = ignore("Kanna", entries);
+        assert_eq!(result, "Ana\nAlex\nRob\n\nKanna #ignore\nLaura\nJohn\n");
+
+        let entries = "Ana\nAlex\nRob\n\nKanna #w 2\nLaura\nJohn\n";
+        let result = ignore("Kanna", entries);
+        assert_eq!(result, "Ana\nAlex\nRob\n\nKanna #ignore\nLaura\nJohn\n");
+
+        let entries = "#weight 10\n - Yo\n - Kanna\n - Laura\n";
+        let result = ignore("Kanna", entries);
+        assert_eq!(result, "#weight 10\n - Yo\n - Kanna #ignore\n - Laura\n");
     }
 }
