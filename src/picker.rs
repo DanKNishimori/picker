@@ -36,7 +36,7 @@ impl FromStr for Picker {
             .lines()
             .map(|line| {
                 let (entry, weight_str) = get_entry(line);
-                let weight = parse_weight_value(weight_str);
+                let weight = extract_weight(weight_str);
 
                 if entry.trim().is_empty() && !weight_str.is_empty() {
                     current_weight = Some(weight);
@@ -65,13 +65,15 @@ impl FromStr for Picker {
 
 fn get_indentation(entry: &str) -> Option<&str> {
     match &entry[0..3] {
-        c if c.starts_with(" - ") || c.starts_with(" — ") => Some(c),
+        c if c.trim().starts_with("-") || c.trim().starts_with("—") => Some(c),
         _ => None,
     }
 }
 
-fn parse_weight_value(weight_str: &str) -> f32 {
+fn extract_weight(weight_str: &str) -> f32 {
     weight_str
+        .to_lowercase()
+        .replace("#w ", "#weight ")
         .strip_prefix("#weight ")
         .expect("#weight need to be followed by a float number.")
         .parse::<f32>()
@@ -79,15 +81,32 @@ fn parse_weight_value(weight_str: &str) -> f32 {
 }
 
 fn get_entry(line: &str) -> (&str, &str) {
-    if let Some(idx) = line.find("#weight") {
+    let unaliased_line = line.to_lowercase().replace("#w ", "#weight ");
+
+    if let Some(idx) = unaliased_line.find("#weight") {
         return line.split_at(idx);
     }
     (line, "#weight 1.0")
 }
+
 fn have_ignore_tags(line: &str) -> bool {
     IGNORE_TAGS
         .iter()
         .map(|tag| line.ends_with(*tag))
         .collect::<Vec<bool>>()
         .contains(&true)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn validate_extract_weight() {
+        assert_eq!(extract_weight("#weight 1.0"), 1.0);
+        assert_eq!(extract_weight("#WEIGHT 1.5"), 1.5);
+        assert_eq!(extract_weight("#wEiGhT 2"), 2.0);
+        assert_eq!(extract_weight("#w 2.5"), 2.5);
+        assert_eq!(extract_weight("#W 3"), 3.0);
+    }
 }
