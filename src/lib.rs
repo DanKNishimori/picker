@@ -17,7 +17,7 @@ pub fn run_repl(preloaded_entries: Option<String>) -> Result<(), io::Error> {
     } else {
         String::new()
     };
-    println!("<< REPL Mode ; type !help for some advices >>\n");
+    println!("<< Interactive Mode ; type !help for some advices >>\n");
 
     if !entries.is_empty() {
         println!("[preloaded {} lines]", entries.split('\n').count());
