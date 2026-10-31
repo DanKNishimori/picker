@@ -42,6 +42,9 @@ pub fn run_repl(preloaded_file: Option<String>) -> Result<(), io::Error> {
         } else if new_entry == "!exit" || new_entry == "!quit" {
             return Ok(());
         } else {
+            if entries.chars().last() != Some('\n') {
+                entries.push('\n');
+            }
             entries.push_str(new_entry);
         }
     }
