@@ -6,6 +6,36 @@ use std::{
     num::{FloatErrorKind, ParseFloatError},
 };
 
+struct Category<'a> {
+    name: &'a str,
+    weight: f32,
+    entries: Vec<Entry<'a>>,
+}
+impl Category<'_> {
+    fn new<'a>(name: &'a str, weight: f32, entries: Vec<Entry<'a>>) -> Category<'a> {
+        Category {
+            name,
+            weight,
+            entries,
+        }
+    }
+
+    fn count_entries(&self) -> usize {
+        self.entries.len()
+    }
+}
+impl Display for Category<'_> {
+    fn fmt(&self, f: &mut Formatter<'_>) -> fmt::Result {
+        write!(f, "CAT {} #w:{}", self.name, self.weight)?;
+
+        for entry in &self.entries {
+            write!(f, "\n - {}", entry.to_string())?;
+        }
+
+        Ok(())
+    }
+}
+
 #[derive(Debug, Clone, Copy, PartialEq)]
 struct Entry<'a> {
     name: &'a str,
