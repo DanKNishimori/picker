@@ -1,16 +1,23 @@
-Raffle List of December for Youtube viewers #title
-Prize: special minecraft skin               #comment
+TITLE  Raffle List of December for Youtube viewers
+#*  Prize: special minecraft skin *#
 
-- Subscribers group -                       #label
-Mildewed
-Assaultive
-ThunderHawk
-#...
+WINMSG O vencedor é {WINNER}.
 
-- Regulars group -                          #label
-Morello
-Roanokay
-Friezer (last winner)                       #ignore
-TommyGun
-Hedonist
-#...
+ALIAS #premium #w:5
+
+CAT Subscribers group   #w:5
+ - Mildewed
+ - Assaultive
+ - ThunderHawk
+ - Hawky                #ignore, disqualified
+ - #...
+CAT Regulars group
+ - 12david21
+ - Morello
+ - Roanokay
+ - Hedonist             #premium
+ - TommyGun
+
+CAT Winners            #weight:0
+ - Friezer
+ - KittyKat

@@ -1,12 +1,19 @@
-#weight 1
- - Ana
- - Alex
- - Rob
- - Ivan
- - Yuri #ignore
+#* Raffling
+Run `picker <file>` to get a result.
+Or you can `picker <file> -C`
+*#
 
-#weight 10
- - Yoseph
- - Kanna
- - Laura
- - John
+TITLE basic raffle
+#* WINMSG Winner is {WINNER}, from {CATEGORY} *#
+
+CAT list
+ - a 
+ - b
+ - c
+
+#* Tutorial
+You can manipul
+
+CAT list
+ - a 
+*# 
