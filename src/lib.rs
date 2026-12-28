@@ -1,7 +1,11 @@
+#![feature(extended_float_error_kind)]
+
 use std::{
     io::{self, Write},
     str::FromStr,
 };
+
+mod parser;
 
 pub mod picker;
 
