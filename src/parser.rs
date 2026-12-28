@@ -1,7 +1,10 @@
 use fancy_regex::Regex;
 use thiserror::Error;
 
-use std::num::{FloatErrorKind, ParseFloatError};
+use std::{
+    fmt::{self, Display, Formatter},
+    num::{FloatErrorKind, ParseFloatError},
+};
 
 #[derive(Debug, Clone, Copy, PartialEq)]
 struct Entry<'a> {
@@ -12,11 +15,14 @@ impl Entry<'_> {
     fn new(name: &str, weight: f32) -> Entry<'_> {
         Entry { name, weight }
     }
+}
 
-    fn to_string(&self) -> String {
-        format!("{} #weight:{}", self.name, self.weight)
+impl Display for Entry<'_> {
+    fn fmt(&self, f: &mut Formatter<'_>) -> fmt::Result {
+        write!(f, "{}  #weight:{}", self.name, self.weight)
     }
 }
+
 impl<'a> TryFrom<&'a str> for Entry<'a> {
     type Error = ParseWeightError<'a>;
 
