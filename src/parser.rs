@@ -3,6 +3,34 @@ use thiserror::Error;
 
 use std::num::{FloatErrorKind, ParseFloatError};
 
+#[derive(Debug, Clone, Copy, PartialEq)]
+struct Entry<'a> {
+    name: &'a str,
+    weight: f32,
+}
+impl Entry<'_> {
+    fn new(name: &str, weight: f32) -> Entry<'_> {
+        Entry { name, weight }
+    }
+
+    fn to_string(&self) -> String {
+        format!("{} #weight:{}", self.name, self.weight)
+    }
+}
+impl<'a> TryFrom<&'a str> for Entry<'a> {
+    type Error = ParseWeightError<'a>;
+
+    fn try_from(value: &'a str) -> Result<Entry<'a>, Self::Error> {
+        let (name, raw_weight) = match value.replace("#weight:", "#w:").find("#w:") {
+            Some(s) => (value[..s].trim(), value[s..].trim()),
+            None => (value.trim(), "#w:1"),
+        };
+        let weight = parse_weight(raw_weight)?;
+
+        Ok(Entry::new(name, weight))
+    }
+}
+
 #[derive(Error, Debug, Clone, PartialEq, Eq)]
 pub enum ParseWeightError<'a> {
     #[error("The weight `{0}` is invalid as such!")]
@@ -35,6 +63,43 @@ fn parse_weight(raw: &str) -> Result<f32, ParseWeightError<'_>> {
     match raw_value.trim().parse() {
         Ok(v) => Ok(v),
         Err(err) => Err(ParseWeightError::from_error(err, raw)),
+    }
+}
+
+#[cfg(test)]
+mod tests_for_entry {
+    use super::*;
+
+    #[test]
+    fn build_simple_entry() {
+        assert_eq!(Entry::try_from("name"), Ok(Entry::new("name", 1.0)));
+    }
+
+    #[test]
+    fn to_string_from_simple_entry() {
+        assert_eq!(
+            Entry::new("name", 1.5).to_string(),
+            "name #weight:1.5".to_string()
+        );
+    }
+
+    #[test]
+    fn build_entries_with_weights() {
+        assert_eq!(Entry::try_from("name #w:5"), Ok(Entry::new("name", 5.0)));
+    }
+
+    #[test]
+    fn build_tricky_entries() {
+        assert_eq!(Entry::try_from("name#w"), Ok(Entry::new("name#w", 1.0)));
+        assert_eq!(
+            Entry::try_from("name#weight"),
+            Ok(Entry::new("name#weight", 1.0))
+        );
+    }
+
+    #[test]
+    fn returning_error_with_many_weights() {
+        assert!(Entry::try_from("name #w:1 #w:2").is_err());
     }
 }
 
