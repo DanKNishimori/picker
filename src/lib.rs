@@ -6,8 +6,6 @@ use crate::parser::{Entry, Raffle};
 
 pub mod parser;
 
-pub mod picker;
-
 const HELP_MSG: &str =
     "!draw <N>    - draw N winners with the given entries, or just one if N isnt speficied. 
 !load <FILE>  - load from a file extern entries.
