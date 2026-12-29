@@ -3,7 +3,6 @@ TITLE  Raffle List of December for Youtube viewers
 
 WINMSG O vencedor é {WINNER}.
 
-ALIAS #premium #w:5
 
 CAT Subscribers group   #w:5
  - Mildewed
@@ -15,9 +14,9 @@ CAT Regulars group
  - 12david21
  - Morello
  - Roanokay
- - Hedonist             #premium
+ - Hedonist             #w:5, premium
  - TommyGun
 
-CAT Winners            #weight:0
+CAT Winners             #weight:0
  - Friezer
  - KittyKat
