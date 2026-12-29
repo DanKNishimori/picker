@@ -5,64 +5,113 @@ use std::{
     str::FromStr,
 };
 
+use crate::parser::{Entry, Raffle};
+
 pub mod parser;
 
 pub mod picker;
 
-const HELP_MSG: &str = "!go !draw     - draw a winner with the given entries. 
-!load         - load from a file extern entries.
+const HELP_MSG: &str =
+    "!draw <N>    - draw N winners with the given entries, or just one if N isnt speficied. 
+!load <FILE>  - load from a file extern entries.
 !quit !exit   - quit the program.
-!entries      - shows the loaded entries
+!entries      - shows the loaded entries and categories
 ";
 
-pub fn run_repl(preloaded_entries: Option<String>) -> Result<(), io::Error> {
-    let mut entries = if preloaded_entries.is_some() {
-        preloaded_entries.unwrap()
+pub fn run_repl(preloaded_file: Option<String>) -> Result<(), io::Error> {
+    let source = if preloaded_file.is_some() {
+        preloaded_file.as_ref().unwrap()
     } else {
-        String::new()
+        ""
     };
+    let mut raffle = match Raffle::from_str(&source) {
+        Ok(r) => r,
+        Err(e) => panic!("Error on parsing file: {e}"),
+    };
+    let categories = raffle.list_categories();
+    let main = String::from("main");
+    let default_category = categories.iter().nth(0).unwrap_or(&main);
+
     println!("<< Interactive Mode ; type !help for some advices >>\n");
 
-    if !entries.is_empty() {
-        println!("[preloaded {} lines]", entries.split('\n').count());
+    if preloaded_file.is_some() {
+        println!(
+            "[loaded {} lines, across: {}]",
+            raffle.count_entries(),
+            raffle.list_categories().join(", ")
+        );
     }
     loop {
         let raw_entry = get_input(">>> ")?;
-        let new_entry = raw_entry.trim();
+        let raw_entry = raw_entry.trim();
 
-        if new_entry.starts_with("!load") {
-            let content = match std::fs::read_to_string(&new_entry[6..]) {
-                Ok(c) => c,
+        if raw_entry.starts_with("!load") {
+            let new_content = match std::fs::read_to_string(&raw_entry[6..]) {
+                Ok(c) => Raffle::from_str(&c),
                 Err(e) => {
                     eprintln!("ERROR: {e}\n");
                     continue;
                 }
             };
-            if !entries.ends_with("\n") {
-                entries.push_str("\n");
-            }
-            entries.push_str(&content);
-        } else if new_entry == "!help" {
+            let mut new_content = match new_content {
+                Ok(r) => r,
+                Err(e) => {
+                    eprintln!("ERROR: {e}\n");
+                    continue;
+                }
+            };
+            raffle.take_entries(&mut new_content);
+        } else if raw_entry == "!help" {
             println!("{HELP_MSG}");
-            continue;
-        } else if new_entry == "entries" {
-            println!("{entries}");
-            continue;
-        } else if new_entry == "!go" || new_entry == "!draw" {
-            break;
-        } else if new_entry == "!exit" || new_entry == "!quit" {
+        } else if raw_entry == "!entries" {
+            println!("{}", raffle.render_all_categories());
+        } else if raw_entry == "!draw" {
+            let winners_number: usize = match check_after_prefix(raw_entry, "!draw") {
+                Some(v) => match v.parse() {
+                    Ok(v) => v,
+                    Err(e) => {
+                        eprintln!("Error: Bad number! `1` set instead. \n\t{e}");
+                        1
+                    }
+                },
+                None => 1,
+            };
+            let winners = match raffle.draw(winners_number) {
+                Ok(v) => v,
+                Err(e) => {
+                    eprintln!("Error: {e}");
+                    continue;
+                }
+            };
+            for w in winners {
+                println!("{}", raffle.render_message_with(&w));
+            }
+        } else if raw_entry == "!exit" || raw_entry == "!quit" {
             return Ok(());
         } else {
-            if entries.chars().last() != Some('\n') {
-                entries.push('\n');
-            }
-            entries.push_str(new_entry);
+            let new_entry = match Entry::try_from(raw_entry) {
+                Ok(e) => e,
+                Err(e) => {
+                    eprintln!("Error on parsing the entry:\n\t{e}");
+                    continue;
+                }
+            };
+            raffle.insert_in(default_category, new_entry);
         }
     }
 
-    let picker = picker::Picker::from_str(&entries).expect("error parsing a float.");
-    print_result(picker.draw());
+    // let picker = picker::Picker::from_str(&entries).expect("error parsing a float.");
+    // print_result(picker.draw());
     Ok(())
+}
+
+pub fn check_after_prefix<'a>(target: &'a str, prefix: &str) -> Option<&'a str> {
+    let target_without_prefix = target.trim_prefix(prefix).trim();
+    if target_without_prefix.len() >= 1 {
+        Some(target_without_prefix)
+    } else {
+        None
+    }
 }
 
 pub fn print_result(res: &str) {
