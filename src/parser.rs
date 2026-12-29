@@ -56,18 +56,27 @@ pub enum Scope {
 #[error("The category {0} does not exist!")]
 pub struct UnexistingCategoryError(String);
 
-#[derive(Debug, Default, Clone)]
+#[derive(Debug, Clone)]
 pub struct Raffle {
     title: String,
     message: String,
     scope: Scope,
     content: Vec<Category>,
 }
+impl Default for Raffle {
+    fn default() -> Self {
+        Self {
+            title: String::from("Simple Raffle"),
+            message: String::from("{WINNER}"),
+            scope: Scope::default(),
+            content: Vec::new(),
+        }
+    }
+}
 impl Raffle {
     // pub fn to_file(path: &str) -> Result<(), &str> { ... }
     pub fn from_str(source: &str) -> Result<Raffle, Box<dyn std::error::Error>> {
         let mut new_raffle = Raffle::default();
-        new_raffle.message = "{WINNER}".to_string();
 
         let cleaned = clean(source);
         let renamed = rename_ignores(&cleaned);
@@ -183,6 +192,10 @@ impl Raffle {
 
     pub fn render_message_with(&self, name: &str) -> String {
         self.message.replace("{WINNER}", name)
+    }
+
+    pub fn take_entries(&mut self, other_raffle: &mut Raffle) {
+        self.content.append(&mut other_raffle.content);
     }
 }
 
