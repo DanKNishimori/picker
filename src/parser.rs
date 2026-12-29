@@ -1,18 +1,166 @@
 use fancy_regex::Regex;
 use thiserror::Error;
 
-use std::{
-    fmt::{self, Display, Formatter},
-    num::{FloatErrorKind, ParseFloatError},
-};
+use rand::distr::weighted::WeightedIndex;
+use rand::prelude::*;
 
-struct Category<'a> {
-    name: &'a str,
-    weight: f32,
-    entries: Vec<Entry<'a>>,
+use std::fmt::{self, Display, Formatter};
+use std::iter::Peekable;
+use std::num::{FloatErrorKind, ParseFloatError};
+use std::str::Lines;
+
+macro_rules! normalize_text {
+    ($text:expr) => {
+        $text.to_lowercase().trim()
+    };
 }
-impl Category<'_> {
-    fn new<'a>(name: &'a str, weight: f32, entries: Vec<Entry<'a>>) -> Category<'a> {
+
+fn clean(target: &str) -> String {
+    let no_coments = Regex::new(r"(?s)#\*.*?\*#")
+        .unwrap()
+        .replace_all(target, "");
+    let single_newlines = Regex::new(r"(?:\r?\n[ \t]*){2,}")
+        .unwrap()
+        .replace_all(&no_coments, "\n");
+    Regex::new(r"[\t ]+")
+        .unwrap()
+        .replace_all(&single_newlines, " ")
+        .into_owned()
+}
+fn rename_ignores(target: &str) -> String {
+    target
+        .replace("#...", "#w:0")
+        .replace("#ignored", "#w:0")
+        .replace("#ignoring", "#w:0")
+        .replace("#ignore", "#w:0")
+}
+
+#[derive(Debug)]
+enum RawToken {
+    Title(String),
+    Message(String),
+    Alias(String),
+    Category {
+        name: String,
+        weight: f32,
+        content: Vec<Entry>,
+    },
+}
+
+fn is_next_indented(next_line: &str) -> Option<&str> {
+    if next_line.starts_with(" - ") {
+        next_line.strip_prefix(" - ")
+    } else {
+        None
+    }
+}
+
+#[derive(Debug, Default, Clone)]
+pub enum Scope {
+    #[default]
+    Global,
+    Just(String),
+    Many(Vec<String>),
+}
+
+#[derive(Error, Debug)]
+#[error("The category {0} does not exist!")]
+struct UnexistingCategoryError(String);
+
+#[derive(Debug, Default, Clone)]
+pub struct Raffle {
+    title: String,
+    message: String,
+    scope: Scope,
+    content: Vec<Category>,
+}
+impl Raffle {
+    // pub fn to_file(path: &str) -> Result<(), &str> { ... }
+    pub fn from_str(source: &str) -> Result<Raffle, Box<dyn std::error::Error>> {
+        let mut new_raffle = Raffle::default();
+        new_raffle.message = "{WINNER}".to_string();
+
+        let cleaned = clean(source);
+        let renamed = rename_ignores(&cleaned);
+        let mut lines = renamed.lines().peekable();
+
+        while let Some(line) = lines.next() {
+            if let Some(value) = line.strip_prefix("TITLE ") {
+                new_raffle.title = value.to_string()
+            } else if let Some(value) = line.strip_prefix("WINMSG ") {
+                new_raffle.message = value.to_string();
+            } else if let Some(value) = line.strip_prefix("CAT ") {
+                let category = Entry::try_from(value)?;
+                let mut entries = Vec::new();
+
+                while let Some(value) = is_next_indented(lines.peek().unwrap_or(&"")) {
+                    entries.push(Entry::try_from(value)?);
+                    lines.next();
+                }
+                new_raffle
+                    .content
+                    .push(Category::new(category.name, category.weight, entries));
+            }
+        }
+        Ok(new_raffle)
+    }
+
+    pub fn draw(&self, winners_number: usize) -> Result<Vec<String>, UnexistingCategoryError> {
+        let mut winners = Vec::new();
+        for _ in 0..winners_number {
+            let category_name = self.draw_category();
+            let picked = match self.get(&category_name) {
+                Some(c) => c.draw(),
+                None => return Err(UnexistingCategoryError(category_name)),
+            };
+            winners.push(picked);
+        }
+        Ok(winners)
+    }
+
+    fn draw_category(&self) -> String {
+        let (names, weights): (Vec<String>, Vec<f32>) = self
+            .content
+            .iter()
+            .map(|cat| (cat.name.clone(), cat.weight))
+            .unzip();
+        let index = WeightedIndex::new(weights)
+            .unwrap()
+            .sample(&mut rand::rng());
+        names
+            .get(index)
+            .expect("unexpected error of bad indexing")
+            .to_owned()
+    }
+
+    fn get(&self, category_name: &str) -> Option<&Category> {
+        self.content.iter().find(|&x| x.name == category_name)
+    }
+
+    // pub fn ignore(&self, category_name: &str, entry_name: &str) -> String {
+    //     self.content.iter().filter(|c| normalize_text!(c.name) == normalize_text!(category_name))
+    // }
+    pub fn set_message(&mut self, message: &str) {
+        self.message = message.to_string();
+    }
+
+    pub fn set_scope(&mut self, scope: Scope) {
+        self.scope = scope;
+    }
+
+    pub fn count_entries(&self) -> usize {
+        self.content.iter().map(|cat| cat.count_entries()).sum()
+    }
+}
+
+#[derive(Debug, Clone, PartialEq)]
+struct Category {
+    name: String,
+    weight: f32,
+    entries: Vec<Entry>,
+}
+impl Category {
+    fn new(name: String, weight: f32, entries: Vec<Entry>) -> Category {
         Category {
             name,
             weight,
@@ -23,78 +171,92 @@ impl Category<'_> {
     fn count_entries(&self) -> usize {
         self.entries.len()
     }
+
+    fn draw(&self) -> String {
+        let (names, weights): (Vec<String>, Vec<f32>) = self
+            .entries
+            .iter()
+            .map(|cat| (cat.name.clone(), cat.weight))
+            .unzip();
+        let index = WeightedIndex::new(weights)
+            .unwrap()
+            .sample(&mut rand::rng());
+        names
+            .get(index)
+            .expect("unexpected error of bad indexing")
+            .to_owned()
+    }
 }
-impl Display for Category<'_> {
+impl Display for Category {
     fn fmt(&self, f: &mut Formatter<'_>) -> fmt::Result {
         write!(f, "CAT {} #w:{}", self.name, self.weight)?;
-
         for entry in &self.entries {
             write!(f, "\n - {}", entry.to_string())?;
         }
-
         Ok(())
     }
 }
 
-#[derive(Debug, Clone, Copy, PartialEq)]
-struct Entry<'a> {
-    name: &'a str,
+#[derive(Debug, Clone, PartialEq)]
+struct Entry {
+    name: String,
     weight: f32,
 }
-impl Entry<'_> {
-    fn new(name: &str, weight: f32) -> Entry<'_> {
+impl Entry {
+    fn new(name: String, weight: f32) -> Entry {
         Entry { name, weight }
     }
 }
 
-impl Display for Entry<'_> {
+impl Display for Entry {
     fn fmt(&self, f: &mut Formatter<'_>) -> fmt::Result {
-        write!(f, "{}  #weight:{}", self.name, self.weight)
+        write!(f, "{} #weight:{}", self.name, self.weight)
     }
 }
 
-impl<'a> TryFrom<&'a str> for Entry<'a> {
-    type Error = ParseWeightError<'a>;
+impl<'a> TryFrom<&'a str> for Entry {
+    type Error = ParseWeightError;
 
-    fn try_from(value: &'a str) -> Result<Entry<'a>, Self::Error> {
+    fn try_from(value: &'a str) -> Result<Entry, Self::Error> {
         let (name, raw_weight) = match value.replace("#weight:", "#w:").find("#w:") {
             Some(s) => (value[..s].trim(), value[s..].trim()),
             None => (value.trim(), "#w:1"),
         };
+        let raw_weight = raw_weight.split(",").nth(0).unwrap();
         let weight = parse_weight(raw_weight)?;
 
-        Ok(Entry::new(name, weight))
+        Ok(Entry::new(name.to_string(), weight))
     }
 }
 
 #[derive(Error, Debug, Clone, PartialEq, Eq)]
-pub enum ParseWeightError<'a> {
+pub enum ParseWeightError {
     #[error("The weight `{0}` is invalid as such!")]
-    InvalidWeight(&'a str),
+    InvalidWeight(String),
 
     #[error("The weight `{0}` has an invalid float number!")]
-    Invalid(&'a str),
+    Invalid(String),
 
     #[error("The weight `{0}` has an empty float number!")]
-    Empty(&'a str),
+    Empty(String),
 
     #[error("The weight `{0}` has an unknown error.")]
-    Unknown(&'a str, FloatErrorKind),
+    Unknown(String, FloatErrorKind),
 }
 
-impl<'a> ParseWeightError<'a> {
-    fn from_error(err: ParseFloatError, source: &'a str) -> Self {
+impl ParseWeightError {
+    fn from_error(err: ParseFloatError, source: &str) -> Self {
         match err.kind() {
-            FloatErrorKind::Empty => ParseWeightError::Empty(source),
-            FloatErrorKind::Invalid => ParseWeightError::Invalid(source),
-            e => ParseWeightError::Unknown(source, e.clone()),
+            FloatErrorKind::Empty => ParseWeightError::Empty(source.to_owned()),
+            FloatErrorKind::Invalid => ParseWeightError::Invalid(source.to_owned()),
+            e => ParseWeightError::Unknown(source.to_owned(), e.clone()),
         }
     }
 }
 
-fn parse_weight(raw: &str) -> Result<f32, ParseWeightError<'_>> {
+fn parse_weight(raw: &str) -> Result<f32, ParseWeightError> {
     let Some((_, raw_value)) = raw.split_once(":") else {
-        return Err(ParseWeightError::InvalidWeight(raw));
+        return Err(ParseWeightError::InvalidWeight(raw.to_owned()));
     };
     match raw_value.trim().parse() {
         Ok(v) => Ok(v),
@@ -108,28 +270,37 @@ mod tests_for_entry {
 
     #[test]
     fn build_simple_entry() {
-        assert_eq!(Entry::try_from("name"), Ok(Entry::new("name", 1.0)));
+        assert_eq!(
+            Entry::try_from("name"),
+            Ok(Entry::new("name".to_string(), 1.0))
+        );
     }
 
     #[test]
     fn to_string_from_simple_entry() {
         assert_eq!(
-            Entry::new("name", 1.5).to_string(),
+            Entry::new("name".to_string(), 1.5).to_string(),
             "name #weight:1.5".to_string()
         );
     }
 
     #[test]
     fn build_entries_with_weights() {
-        assert_eq!(Entry::try_from("name #w:5"), Ok(Entry::new("name", 5.0)));
+        assert_eq!(
+            Entry::try_from("name #w:5"),
+            Ok(Entry::new("name".to_string(), 5.0))
+        );
     }
 
     #[test]
     fn build_tricky_entries() {
-        assert_eq!(Entry::try_from("name#w"), Ok(Entry::new("name#w", 1.0)));
+        assert_eq!(
+            Entry::try_from("name#w"),
+            Ok(Entry::new("name#w".to_string(), 1.0))
+        );
         assert_eq!(
             Entry::try_from("name#weight"),
-            Ok(Entry::new("name#weight", 1.0))
+            Ok(Entry::new("name#weight".to_string(), 1.0))
         );
     }
 
