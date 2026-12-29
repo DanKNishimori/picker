@@ -182,32 +182,6 @@ impl Raffle {
     }
 }
 
-#[cfg(test)]
-mod test {
-    use super::*;
-
-    #[test]
-    fn fff() {
-        let targ = "TITLE names
-
-CAT main
- - Ana
- - Alex
- - Kanna
-";
-        let mut raffle = Raffle::from_str(targ).unwrap();
-        for _ in 0..12 {
-            println!("{:?}", raffle.draw(1));
-        }
-        raffle.ignore("main", "Alex");
-        raffle.ignore("main", "Kanna");
-
-        for _ in 0..12 {
-            println!("{:?}", raffle.draw(1));
-        }
-    }
-}
-
 #[derive(Debug, Clone, PartialEq)]
 struct Category {
     name: String,
