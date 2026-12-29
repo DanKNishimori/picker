@@ -4,14 +4,15 @@ use thiserror::Error;
 use rand::distr::weighted::WeightedIndex;
 use rand::prelude::*;
 
+use std::f64::consts::E;
 use std::fmt::{self, Display, Formatter};
 use std::iter::Peekable;
 use std::num::{FloatErrorKind, ParseFloatError};
 use std::str::Lines;
 
-macro_rules! normalize_text {
-    ($text:expr) => {
-        $text.to_lowercase().trim()
+macro_rules! is_str_equal {
+    ($text_1:expr ; $text_2:expr) => {
+        $text_1.to_lowercase().trim() == $text_2.to_lowercase().trim()
     };
 }
 
@@ -35,18 +36,6 @@ fn rename_ignores(target: &str) -> String {
         .replace("#ignore", "#w:0")
 }
 
-#[derive(Debug)]
-enum RawToken {
-    Title(String),
-    Message(String),
-    Alias(String),
-    Category {
-        name: String,
-        weight: f32,
-        content: Vec<Entry>,
-    },
-}
-
 fn is_next_indented(next_line: &str) -> Option<&str> {
     if next_line.starts_with(" - ") {
         next_line.strip_prefix(" - ")
@@ -65,7 +54,7 @@ pub enum Scope {
 
 #[derive(Error, Debug)]
 #[error("The category {0} does not exist!")]
-struct UnexistingCategoryError(String);
+pub struct UnexistingCategoryError(String);
 
 #[derive(Debug, Default, Clone)]
 pub struct Raffle {
@@ -97,9 +86,11 @@ impl Raffle {
                     entries.push(Entry::try_from(value)?);
                     lines.next();
                 }
-                new_raffle
-                    .content
-                    .push(Category::new(category.name, category.weight, entries));
+                new_raffle.content.push(Category::new(
+                    category.name.to_string(),
+                    category.weight,
+                    entries,
+                ));
             }
         }
         Ok(new_raffle)
@@ -108,7 +99,7 @@ impl Raffle {
     pub fn draw(&self, winners_number: usize) -> Result<Vec<String>, UnexistingCategoryError> {
         let mut winners = Vec::new();
         for _ in 0..winners_number {
-            let category_name = self.draw_category();
+            let category_name = self.pick_category();
             let picked = match self.get(&category_name) {
                 Some(c) => c.draw(),
                 None => return Err(UnexistingCategoryError(category_name)),
@@ -118,28 +109,55 @@ impl Raffle {
         Ok(winners)
     }
 
-    fn draw_category(&self) -> String {
-        let (names, weights): (Vec<String>, Vec<f32>) = self
-            .content
-            .iter()
-            .map(|cat| (cat.name.clone(), cat.weight))
-            .unzip();
-        let index = WeightedIndex::new(weights)
-            .unwrap()
-            .sample(&mut rand::rng());
-        names
-            .get(index)
-            .expect("unexpected error of bad indexing")
-            .to_owned()
+    fn pick_category(&self) -> String {
+        match &self.scope {
+            Scope::Global => {
+                let (names, weights): (Vec<String>, Vec<f32>) = self
+                    .content
+                    .iter()
+                    .map(|cat| (cat.name.clone(), cat.weight))
+                    .unzip();
+                draw_from(names, weights)
+            }
+            Scope::Just(c) => c.to_string(),
+            Scope::Many(items) => {
+                let (names, weights): (Vec<String>, Vec<f32>) = self
+                    .content
+                    .iter()
+                    .filter(|&c| items.contains(&c.name))
+                    .map(|cat| (cat.name.clone(), cat.weight))
+                    .unzip();
+                draw_from(names, weights)
+            }
+        }
     }
 
     fn get(&self, category_name: &str) -> Option<&Category> {
-        self.content.iter().find(|&x| x.name == category_name)
+        self.content
+            .iter()
+            .find(|&cat| is_str_equal!(cat.name ; category_name))
     }
 
-    // pub fn ignore(&self, category_name: &str, entry_name: &str) -> String {
-    //     self.content.iter().filter(|c| normalize_text!(c.name) == normalize_text!(category_name))
-    // }
+    fn get_mut(&mut self, category_name: &str) -> Option<&mut Category> {
+        let Some(id) = self
+            .content
+            .iter()
+            .position(|cat| is_str_equal!(cat.name ; category_name))
+        else {
+            return None;
+        };
+        self.content.get_mut(id)
+    }
+
+    pub fn ignore(&mut self, category_name: &str, entry_name: &str) {
+        if let Some(entry) = self
+            .get_mut(category_name)
+            .and_then(|cat| cat.get_mut(entry_name))
+        {
+            entry.weight = 0.0;
+        }
+    }
+
     pub fn set_message(&mut self, message: &str) {
         self.message = message.to_string();
     }
@@ -150,6 +168,43 @@ impl Raffle {
 
     pub fn count_entries(&self) -> usize {
         self.content.iter().map(|cat| cat.count_entries()).sum()
+    }
+
+    pub fn list_categories(&self) -> Vec<String> {
+        self.content.iter().map(|cat| cat.name.clone()).collect()
+    }
+
+    pub fn insert_in(&mut self, category_name: &str, entry: Entry) {
+        let Some(category) = self.get_mut(category_name) else {
+            return;
+        };
+        category.add_entry(entry);
+    }
+}
+
+#[cfg(test)]
+mod test {
+    use super::*;
+
+    #[test]
+    fn fff() {
+        let targ = "TITLE names
+
+CAT main
+ - Ana
+ - Alex
+ - Kanna
+";
+        let mut raffle = Raffle::from_str(targ).unwrap();
+        for _ in 0..12 {
+            println!("{:?}", raffle.draw(1));
+        }
+        raffle.ignore("main", "Alex");
+        raffle.ignore("main", "Kanna");
+
+        for _ in 0..12 {
+            println!("{:?}", raffle.draw(1));
+        }
     }
 }
 
@@ -176,15 +231,24 @@ impl Category {
         let (names, weights): (Vec<String>, Vec<f32>) = self
             .entries
             .iter()
-            .map(|cat| (cat.name.clone(), cat.weight))
+            .map(|cat| (cat.name.to_string(), cat.weight))
             .unzip();
-        let index = WeightedIndex::new(weights)
-            .unwrap()
-            .sample(&mut rand::rng());
-        names
-            .get(index)
-            .expect("unexpected error of bad indexing")
-            .to_owned()
+        draw_from(names, weights)
+    }
+
+    fn get_mut(&mut self, name: &str) -> Option<&mut Entry> {
+        let Some(id) = self
+            .entries
+            .iter()
+            .position(|entry| is_str_equal!(entry.name ; name))
+        else {
+            return None;
+        };
+        self.entries.get_mut(id)
+    }
+
+    fn add_entry(&mut self, entry: Entry) {
+        self.entries.push(entry);
     }
 }
 impl Display for Category {
@@ -203,8 +267,11 @@ struct Entry {
     weight: f32,
 }
 impl Entry {
-    fn new(name: String, weight: f32) -> Entry {
-        Entry { name, weight }
+    fn new(name: &str, weight: f32) -> Entry {
+        Entry {
+            name: name.to_string(),
+            weight,
+        }
     }
 }
 
@@ -225,8 +292,18 @@ impl<'a> TryFrom<&'a str> for Entry {
         let raw_weight = raw_weight.split(",").nth(0).unwrap();
         let weight = parse_weight(raw_weight)?;
 
-        Ok(Entry::new(name.to_string(), weight))
+        Ok(Entry::new(name, weight))
     }
+}
+
+fn draw_from(names: Vec<String>, weights: Vec<f32>) -> String {
+    let index = WeightedIndex::new(weights)
+        .unwrap()
+        .sample(&mut rand::rng());
+    names
+        .get(index)
+        .expect("unexpected error of bad indexing")
+        .to_owned()
 }
 
 #[derive(Error, Debug, Clone, PartialEq, Eq)]
@@ -270,37 +347,28 @@ mod tests_for_entry {
 
     #[test]
     fn build_simple_entry() {
-        assert_eq!(
-            Entry::try_from("name"),
-            Ok(Entry::new("name".to_string(), 1.0))
-        );
+        assert_eq!(Entry::try_from("name"), Ok(Entry::new("name", 1.0)));
     }
 
     #[test]
     fn to_string_from_simple_entry() {
         assert_eq!(
-            Entry::new("name".to_string(), 1.5).to_string(),
+            Entry::new("name", 1.5).to_string(),
             "name #weight:1.5".to_string()
         );
     }
 
     #[test]
     fn build_entries_with_weights() {
-        assert_eq!(
-            Entry::try_from("name #w:5"),
-            Ok(Entry::new("name".to_string(), 5.0))
-        );
+        assert_eq!(Entry::try_from("name #w:5"), Ok(Entry::new("name", 5.0)));
     }
 
     #[test]
     fn build_tricky_entries() {
-        assert_eq!(
-            Entry::try_from("name#w"),
-            Ok(Entry::new("name#w".to_string(), 1.0))
-        );
+        assert_eq!(Entry::try_from("name#w"), Ok(Entry::new("name#w", 1.0)));
         assert_eq!(
             Entry::try_from("name#weight"),
-            Ok(Entry::new("name#weight".to_string(), 1.0))
+            Ok(Entry::new("name#weight", 1.0))
         );
     }
 
