@@ -1,7 +1,16 @@
 [package]
 name = "picker"
-version = "2.0.0"
+version = "2.0.1"
 edition = "2024"
+
+[package.metadata.winresource]
+ProductName = "Picker"
+LegalCopyright = "© 2026 Nyshimori Mizuki"
+Comments = "A command-line utility for raffling and picking randomly itens from a list."
+
+[build-dependencies]
+winresource = "0.1.34"
+
 
 [dependencies]
 rand = "0.10.5"
