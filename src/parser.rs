@@ -236,7 +236,7 @@ impl Display for Category {
 }
 
 #[derive(Debug, Clone, PartialEq)]
-struct Entry {
+pub struct Entry {
     name: String,
     weight: f32,
 }
