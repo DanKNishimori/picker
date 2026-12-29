@@ -11,6 +11,7 @@ const HELP_MSG: &str =
 !load <FILE>  - load from a file extern entries.
 !quit !exit   - quit the program.
 !entries      - shows the loaded entries and categories
+!message      - set the message that will be printed when use \"!draw\"
 ";
 
 pub fn run_repl(preloaded_file: Option<String>) -> Result<(), io::Error> {
@@ -81,6 +82,12 @@ pub fn run_repl(preloaded_file: Option<String>) -> Result<(), io::Error> {
             for w in winners {
                 println!("{}", raffle.render_message_with(&w));
             }
+        } else if raw_entry.starts_with("!message") {
+            let Some(msg) = check_after_prefix(raw_entry, "!message") else {
+                eprintln!("Error: Could not read the message.");
+                continue;
+            };
+            raffle.set_message(msg);
         } else if raw_entry == "!exit" || raw_entry == "!quit" {
             return Ok(());
         } else {
