@@ -1,7 +1,7 @@
 use clap::Parser;
-use std::{fs, io, str::FromStr};
+use std::{fs, io};
 
-use picker::{parser::Raffle, picker::Picker};
+use picker::parser::Raffle;
 
 #[derive(Parser, Debug)]
 #[command(version, about = "A simple program to draw an item from a given list")]
@@ -55,23 +55,6 @@ fn main() -> io::Result<()> {
     Ok(())
 }
 
-fn ignore(target: &str, entries: &str) -> String {
-    entries
-        .lines()
-        .map(|line| {
-            if !line.contains(target) {
-                return format!("{line}\n");
-            }
-            if let Some(idx) = line.find(" #w") {
-                let (head, _) = line.split_at(idx);
-                format!("{head} #ignore\n")
-            } else {
-                format!("{line} #ignore\n")
-            }
-        })
-        .collect()
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -96,20 +79,5 @@ mod tests {
     fn test_interactive_long_flag() {
         let args = Args::try_parse_from(&["bin.exe", "--interactive"]).unwrap();
         assert!(args.interactive);
-    }
-
-    #[test]
-    fn test_adding_ignore_tag() {
-        let entries = "Ana\nAlex\nRob\n\nKanna\nLaura\nJohn\n";
-        let result = ignore("Kanna", entries);
-        assert_eq!(result, "Ana\nAlex\nRob\n\nKanna #ignore\nLaura\nJohn\n");
-
-        let entries = "Ana\nAlex\nRob\n\nKanna #w 2\nLaura\nJohn\n";
-        let result = ignore("Kanna", entries);
-        assert_eq!(result, "Ana\nAlex\nRob\n\nKanna #ignore\nLaura\nJohn\n");
-
-        let entries = "#weight 10\n - Yo\n - Kanna\n - Laura\n";
-        let result = ignore("Kanna", entries);
-        assert_eq!(result, "#weight 10\n - Yo\n - Kanna #ignore\n - Laura\n");
     }
 }

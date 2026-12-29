@@ -1,9 +1,6 @@
 #![feature(extended_float_error_kind)]
 
-use std::{
-    io::{self, Write},
-    str::FromStr,
-};
+use std::io::{self, Write};
 
 use crate::parser::{Entry, Raffle};
 
@@ -99,10 +96,6 @@ pub fn run_repl(preloaded_file: Option<String>) -> Result<(), io::Error> {
             raffle.insert_in(default_category, new_entry);
         }
     }
-
-    // let picker = picker::Picker::from_str(&entries).expect("error parsing a float.");
-    // print_result(picker.draw());
-    Ok(())
 }
 
 pub fn check_after_prefix<'a>(target: &'a str, prefix: &str) -> Option<&'a str> {

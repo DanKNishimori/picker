@@ -4,11 +4,8 @@ use thiserror::Error;
 use rand::distr::weighted::WeightedIndex;
 use rand::prelude::*;
 
-use std::f64::consts::E;
 use std::fmt::{self, Display, Formatter};
-use std::iter::Peekable;
 use std::num::{FloatErrorKind, ParseFloatError};
-use std::str::Lines;
 
 macro_rules! is_str_equal {
     ($text_1:expr ; $text_2:expr) => {
