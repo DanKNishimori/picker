@@ -2,7 +2,7 @@
 
 use std::io::{self, Write};
 
-use crate::parser::{Entry, Raffle};
+use crate::parser::{Entry, Raffle, Scope};
 
 pub mod parser;
 
@@ -12,6 +12,8 @@ const HELP_MSG: &str =
 !quit !exit   - quit the program.
 !entries      - shows the loaded entries and categories
 !message      - set the message that will be printed when use \"!draw\"
+!scope '<CATEGORY>', '<CATEGORY>', ...
+              - set the scope to one or more categories
 ";
 
 pub fn run_repl(preloaded_file: Option<String>) -> Result<(), io::Error> {
@@ -61,6 +63,19 @@ pub fn run_repl(preloaded_file: Option<String>) -> Result<(), io::Error> {
             println!("{HELP_MSG}");
         } else if raw_entry == "!entries" {
             println!("{}", raffle.render_all_categories());
+        } else if raw_entry.starts_with("!scope") {
+            if raw_entry == "!scope global" || raw_entry == "!scope all" {
+                raffle.set_scope(Scope::Global);
+                continue;
+            }
+            let groups: Vec<String> = raw_entry
+                .strip_prefix("!scope ")
+                .unwrap()
+                .trim_matches('"')
+                .split("\", \"")
+                .map(|c| c.to_string())
+                .collect();
+            raffle.set_scope(Scope::from(groups));
         } else if raw_entry.starts_with("!draw") {
             let winners_number: usize = match check_after_prefix(raw_entry, "!draw") {
                 Some(v) => match v.parse() {

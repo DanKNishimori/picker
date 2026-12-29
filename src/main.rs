@@ -1,7 +1,7 @@
 use clap::Parser;
 use std::{fs, io};
 
-use picker::parser::Raffle;
+use picker::parser::{Raffle, Scope};
 
 #[derive(Parser, Debug)]
 #[command(version, about = "A simple program to draw an item from a given list")]
@@ -20,6 +20,10 @@ struct Args {
     /// With a file, it adds a `#ignore` in the winner entry
     #[arg(short = 'W', long = "winners-amount", default_value_t = 1)]
     winners_amount: usize,
+
+    /// With a file, it adds a `#ignore` in the winner entry
+    #[arg(short = 'S', long = "scope", value_delimiter = ',')]
+    scope: Vec<String>,
 }
 
 fn main() -> io::Result<()> {
@@ -34,11 +38,20 @@ fn main() -> io::Result<()> {
     if args.interactive || content.is_none() {
         picker::run_repl(content).unwrap_or_else(|e| eprintln!("{e}"));
     } else if let Some(text) = content {
-        let raffle = match Raffle::from_str(&text) {
+        let mut raffle = match Raffle::from_str(&text) {
             Ok(r) => r,
             Err(e) => panic!("Error on parsing file: {e}"),
         };
-        let winners = raffle.draw(args.winners_amount).unwrap();
+        let scope = if has_global_scope(&args.scope) {
+            Scope::Global
+        } else {
+            Scope::from(args.scope)
+        };
+        raffle.set_scope(scope);
+        let winners = match raffle.draw(args.winners_amount) {
+            Ok(r) => r,
+            Err(e) => panic!("Error on reading the file: \n\t{e}"),
+        };
         for w in winners {
             println!("{}", raffle.render_message_with(&w));
             if args.pop_winner {
@@ -54,6 +67,13 @@ fn main() -> io::Result<()> {
         // picker::print_result(winner);
     }
     Ok(())
+}
+
+fn has_global_scope(scope: &[String]) -> bool {
+    scope.iter().any(|scope| {
+        let scope = scope.trim();
+        scope.eq_ignore_ascii_case("all") || scope.eq_ignore_ascii_case("global")
+    })
 }
 
 fn ignore(target: &str, entries: &str) -> String {

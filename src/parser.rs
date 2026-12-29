@@ -48,6 +48,17 @@ pub enum Scope {
     Just(String),
     Many(Vec<String>),
 }
+impl From<Vec<String>> for Scope {
+    fn from(value: Vec<String>) -> Self {
+        if value.len() < 1 {
+            Scope::Global
+        } else if value.len() == 1 {
+            Scope::Just(value.get(0).unwrap().to_string())
+        } else {
+            Scope::Many(value)
+        }
+    }
+}
 
 #[derive(Error, Debug, Clone, PartialEq, Eq)]
 pub enum RaffleError {
