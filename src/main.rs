@@ -1,7 +1,7 @@
 use clap::Parser;
 use std::{fs, io, str::FromStr};
 
-use picker::picker::Picker;
+use picker::{parser::Raffle, picker::Picker};
 
 #[derive(Parser, Debug)]
 #[command(version, about = "A simple program to draw an item from a given list")]
@@ -30,19 +30,27 @@ fn main() -> io::Result<()> {
     if args.interactive || content.is_none() {
         picker::run_repl(content).unwrap_or_else(|e| eprintln!("{e}"));
     } else if let Some(text) = content {
-        let picker = Picker::from_str(&text).expect("error somewhere");
-        let winner = picker.draw();
-        picker::print_result(winner);
-
-        if args.pop_winner {
-            match fs::write(args.file.unwrap(), ignore(winner, &text)) {
-                Ok(_) => (),
-                Err(e) => {
-                    eprintln!("Some thing whent wrong on adding #ignore to winner.");
-                    eprintln!("ERROR: {e}")
-                }
-            };
+        let raffle = match Raffle::from_str(&text) {
+            Ok(r) => r,
+            Err(e) => panic!("Error on parsing file: {e}"),
+        };
+        let winners = raffle.draw(1).unwrap();
+        for w in winners {
+            println!("{}", raffle.render_message_with(&w));
         }
+        // let picker = Picker::from_str(&text).expect("error somewhere");
+        // let winner = picker.draw();
+        // picker::print_result(winner);
+
+        // if args.pop_winner {
+        //     match fs::write(args.file.unwrap(), ignore(winner, &text)) {
+        //         Ok(_) => (),
+        //         Err(e) => {
+        //             eprintln!("Some thing whent wrong on adding #ignore to winner.");
+        //             eprintln!("ERROR: {e}")
+        //         }
+        //     };
+        // }
     }
     Ok(())
 }

@@ -180,6 +180,10 @@ impl Raffle {
         };
         category.add_entry(entry);
     }
+
+    pub fn render_message_with(&self, name: &str) -> String {
+        self.message.replace("{WINNER}", name)
+    }
 }
 
 #[derive(Debug, Clone, PartialEq)]
