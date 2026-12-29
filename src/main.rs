@@ -38,12 +38,10 @@ fn main() -> io::Result<()> {
         for w in winners {
             println!("{}", raffle.render_message_with(&w));
             if args.pop_winner {
-                match fs::write(args.file.as_ref().unwrap(), ignore(&w, &text)) {
-                    Ok(_) => (),
-                    Err(e) => {
-                        eprintln!("Some thing whent wrong on adding #ignore to winner.");
-                        eprintln!("ERROR: {e}")
-                    }
+                let writing_result = fs::write(args.file.as_ref().unwrap(), ignore(&w, &text));
+                if let Err(e) = writing_result {
+                    eprintln!("Some thing whent wrong on adding #ignore to winner.");
+                    eprintln!("ERROR: {e}")
                 };
             }
         }
