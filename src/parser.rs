@@ -197,6 +197,10 @@ impl Raffle {
     pub fn take_entries(&mut self, other_raffle: &mut Raffle) {
         self.content.append(&mut other_raffle.content);
     }
+
+    pub fn render_all_categories(&self) -> String {
+        self.content.iter().map(|cat| cat.to_string()).collect()
+    }
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -244,9 +248,9 @@ impl Category {
 }
 impl Display for Category {
     fn fmt(&self, f: &mut Formatter<'_>) -> fmt::Result {
-        write!(f, "CAT {} #w:{}", self.name, self.weight)?;
+        write!(f, "CAT {} #w:{}\n", self.name, self.weight)?;
         for entry in &self.entries {
-            write!(f, "\n - {}", entry.to_string())?;
+            write!(f, " - {}\n", entry.to_string())?;
         }
         Ok(())
     }
