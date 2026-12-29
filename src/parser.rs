@@ -49,9 +49,17 @@ pub enum Scope {
     Many(Vec<String>),
 }
 
-#[derive(Error, Debug)]
-#[error("The category {0} does not exist!")]
-pub struct UnexistingCategoryError(String);
+#[derive(Error, Debug, Clone, PartialEq, Eq)]
+pub enum RaffleError {
+    #[error("All the entries in the category are set to ignore!")]
+    AllEntriesIgnored,
+
+    #[error("The entries list is empty!")]
+    EmptyEntryList,
+
+    #[error("The category {0} does not exist!")]
+    UnexistingCategoryError(String),
+}
 
 #[derive(Debug, Clone)]
 pub struct Raffle {
@@ -96,19 +104,19 @@ impl Raffle {
                     category.name.to_string(),
                     category.weight,
                     entries,
-                ));
+                )?);
             }
         }
         Ok(new_raffle)
     }
 
-    pub fn draw(&self, winners_number: usize) -> Result<Vec<String>, UnexistingCategoryError> {
+    pub fn draw(&self, winners_number: usize) -> Result<Vec<String>, RaffleError> {
         let mut winners = Vec::new();
         for _ in 0..winners_number {
             let category_name = self.pick_category();
             let picked = match self.get(&category_name) {
-                Some(c) => c.draw(),
-                None => return Err(UnexistingCategoryError(category_name)),
+                Some(c) => c.draw()?,
+                None => return Err(RaffleError::UnexistingCategoryError(category_name)),
             };
             winners.push(picked);
         }
@@ -207,25 +215,53 @@ struct Category {
     entries: Vec<Entry>,
 }
 impl Category {
-    fn new(name: String, weight: f32, entries: Vec<Entry>) -> Category {
-        Category {
+    fn new(name: String, weight: f32, entries: Vec<Entry>) -> Result<Category, RaffleError> {
+        if entries
+            .iter()
+            .filter(|&entry| entry.weight.is_normal())
+            .collect::<Vec<&Entry>>()
+            .len()
+            < 1
+        {
+            return Err(RaffleError::AllEntriesIgnored);
+        }
+
+        Ok(Category {
             name,
             weight,
             entries,
-        }
+        })
     }
 
     fn count_entries(&self) -> usize {
         self.entries.len()
     }
 
-    fn draw(&self) -> String {
+    fn draw(&self) -> Result<String, RaffleError> {
         let (names, weights): (Vec<String>, Vec<f32>) = self
             .entries
             .iter()
             .map(|cat| (cat.name.to_string(), cat.weight))
             .unzip();
-        draw_from(names, weights)
+        if names
+            .iter()
+            .filter(|&name| !name.is_empty())
+            .collect::<Vec<&String>>()
+            .len()
+            < 1
+        {
+            return Err(RaffleError::EmptyEntryList);
+        }
+        if weights
+            .iter()
+            .filter(|&w| w.is_normal())
+            .collect::<Vec<&f32>>()
+            .len()
+            < 1
+        {
+            return Err(RaffleError::EmptyEntryList);
+        }
+        Ok(draw_from(names, weights))
     }
 
     fn get_mut(&mut self, name: &str) -> Option<&mut Entry> {
