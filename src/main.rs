@@ -16,6 +16,10 @@ struct Args {
     /// With a file, it adds a `#ignore` in the winner entry
     #[arg(short = 'P', long = "pop-winner")]
     pop_winner: bool,
+
+    /// With a file, it adds a `#ignore` in the winner entry
+    #[arg(short = 'W', long = "winners-amount", default_value_t = 1)]
+    winners_amount: usize,
 }
 
 fn main() -> io::Result<()> {
@@ -34,7 +38,7 @@ fn main() -> io::Result<()> {
             Ok(r) => r,
             Err(e) => panic!("Error on parsing file: {e}"),
         };
-        let winners = raffle.draw(1).unwrap();
+        let winners = raffle.draw(args.winners_amount).unwrap();
         for w in winners {
             println!("{}", raffle.render_message_with(&w));
             if args.pop_winner {
