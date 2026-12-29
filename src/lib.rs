@@ -60,7 +60,7 @@ pub fn run_repl(preloaded_file: Option<String>) -> Result<(), io::Error> {
             println!("{HELP_MSG}");
         } else if raw_entry == "!entries" {
             println!("{}", raffle.render_all_categories());
-        } else if raw_entry == "!draw" {
+        } else if raw_entry.starts_with("!draw") {
             let winners_number: usize = match check_after_prefix(raw_entry, "!draw") {
                 Some(v) => match v.parse() {
                     Ok(v) => v,
