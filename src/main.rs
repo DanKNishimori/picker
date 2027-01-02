@@ -59,24 +59,16 @@ fn main() -> io::Result<()> {
         } else if args.count {
             println!("It have {} entries.", raffle.count_entries());
         } else {
-            let scope = if has_global_scope(&args.scope) {
-                Scope::Global
-            } else {
-                Scope::from(args.scope)
-            };
+            let scope = build_scope(&args.scope);
             raffle.set_scope(scope);
-            let winners = match raffle.draw(args.winners_amount) {
+            let winners: Vec<String> = match raffle.draw(args.winners_amount) {
                 Ok(r) => r,
                 Err(e) => panic!("Error on reading the file: \n\t{e}"),
             };
             for w in winners {
                 println!("{}", raffle.render_message_with(&w));
                 if args.pop_winner {
-                    let writing_result = fs::write(args.file.as_ref().unwrap(), ignore(&w, &text));
-                    if let Err(e) = writing_result {
-                        eprintln!("Some thing whent wrong on adding #ignore to winner.");
-                        eprintln!("ERROR: {e}")
-                    };
+                    ignore_and_eprint(args.file.as_ref().unwrap(), &w, &text)
                 }
             }
             // let picker = Picker::from_str(&text).expect("error somewhere");
@@ -87,11 +79,25 @@ fn main() -> io::Result<()> {
     Ok(())
 }
 
-fn has_global_scope(scope: &[String]) -> bool {
-    scope.iter().any(|scope| {
+fn build_scope(scope: &[String]) -> Scope {
+    let is_global = scope.iter().any(|scope| {
         let scope = scope.trim();
         scope.eq_ignore_ascii_case("all") || scope.eq_ignore_ascii_case("global")
-    })
+    });
+
+    if is_global {
+        Scope::Global
+    } else {
+        Scope::from(scope.to_owned())
+    }
+}
+
+fn ignore_and_eprint(path: &str, target: &str, text: &str) {
+    let writing_result = fs::write(path, ignore(target, text));
+    if let Err(e) = writing_result {
+        eprintln!("Some thing whent wrong on adding #ignore to winner.");
+        eprintln!("ERROR: {e}")
+    };
 }
 
 fn ignore(target: &str, entries: &str) -> String {
