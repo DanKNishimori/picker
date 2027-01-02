@@ -25,11 +25,11 @@ struct Args {
     #[arg(long = "count-entries")]
     count: bool,
 
-    /// With a file, it adds a `#ignore` in the winner entry
+    /// Sets how many people will be picked
     #[arg(short = 'W', long = "winners-amount", default_value_t = 1)]
     winners_amount: usize,
 
-    /// With a file, it adds a `#ignore` in the winner entry
+    /// Selects just the listed categories as the raffling scope
     #[arg(short = 'S', long = "scope", value_delimiter = ',')]
     scope: Vec<String>,
 }
