@@ -17,6 +17,14 @@ struct Args {
     #[arg(short = 'P', long = "pop-winner")]
     pop_winner: bool,
 
+    /// With a file, lists all available categories
+    #[arg(long = "list-categories")]
+    list: bool,
+
+    /// With a file, counts all available
+    #[arg(long = "count-entries")]
+    count: bool,
+
     /// With a file, it adds a `#ignore` in the winner entry
     #[arg(short = 'W', long = "winners-amount", default_value_t = 1)]
     winners_amount: usize,
@@ -42,29 +50,39 @@ fn main() -> io::Result<()> {
             Ok(r) => r,
             Err(e) => panic!("Error on parsing file: {e}"),
         };
-        let scope = if has_global_scope(&args.scope) {
-            Scope::Global
+
+        if args.list {
+            println!(
+                "The categories are: {}",
+                raffle.list_categories().join(", ")
+            );
+        } else if args.count {
+            println!("It have {} entries.", raffle.count_entries());
         } else {
-            Scope::from(args.scope)
-        };
-        raffle.set_scope(scope);
-        let winners = match raffle.draw(args.winners_amount) {
-            Ok(r) => r,
-            Err(e) => panic!("Error on reading the file: \n\t{e}"),
-        };
-        for w in winners {
-            println!("{}", raffle.render_message_with(&w));
-            if args.pop_winner {
-                let writing_result = fs::write(args.file.as_ref().unwrap(), ignore(&w, &text));
-                if let Err(e) = writing_result {
-                    eprintln!("Some thing whent wrong on adding #ignore to winner.");
-                    eprintln!("ERROR: {e}")
-                };
+            let scope = if has_global_scope(&args.scope) {
+                Scope::Global
+            } else {
+                Scope::from(args.scope)
+            };
+            raffle.set_scope(scope);
+            let winners = match raffle.draw(args.winners_amount) {
+                Ok(r) => r,
+                Err(e) => panic!("Error on reading the file: \n\t{e}"),
+            };
+            for w in winners {
+                println!("{}", raffle.render_message_with(&w));
+                if args.pop_winner {
+                    let writing_result = fs::write(args.file.as_ref().unwrap(), ignore(&w, &text));
+                    if let Err(e) = writing_result {
+                        eprintln!("Some thing whent wrong on adding #ignore to winner.");
+                        eprintln!("ERROR: {e}")
+                    };
+                }
             }
+            // let picker = Picker::from_str(&text).expect("error somewhere");
+            // let winner = picker.draw();
+            // picker::print_result(winner);
         }
-        // let picker = Picker::from_str(&text).expect("error somewhere");
-        // let winner = picker.draw();
-        // picker::print_result(winner);
     }
     Ok(())
 }
